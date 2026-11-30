@@ -1,0 +1,109 @@
+// faces particles: la scena a tutta pagina, con i volti in particelle
+.qpc-faces-particles {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--soft);
+  font-family: "Inter", system-ui, sans-serif;
+  // lo scroll non muove la pagina: rotella e dito guidano le particelle (vedi JS)
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+
+  &__stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__team {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // tutti i membri nello stesso punto, in basso: si vede solo quello attivo.
+  // Nascosti finché GSAP non li mostra (autoAlpha), lettera per lettera
+  &__member {
+    position: absolute;
+    right: 1.5rem;
+    bottom: clamp(2rem, 7vh, 5rem);
+    left: 1.5rem;
+    text-align: center;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  // il testo intero, per i lettori di schermo: le lettere animate sono aria-hidden
+  &__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  // la parola fa da maschera: le lettere entrano da sotto e escono da sopra.
+  // Il padding lascia spazio alle discendenti (g, p), il margine lo riassorbe
+  &__word {
+    display: inline-block;
+    overflow: hidden;
+    padding: 0 .04em .14em;
+    margin: 0 -.04em -.14em;
+    vertical-align: top;
+  }
+
+  &__char {
+    display: inline-block;
+    will-change: transform;
+  }
+
+  &__name {
+    margin: 0;
+    font-size: clamp(2rem, 6vw, 5rem);
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: -.03em;
+    text-shadow: 0 0 2rem rgb(0 0 0 / .6);
+  }
+
+  &__role {
+    margin: .75rem 0 0;
+    font-size: clamp(.6875rem, 1vw, .875rem);
+    font-weight: 500;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    opacity: .7;
+  }
+
+  // invito a scorrere, in verticale sul bordo: sparisce al primo gesto
+  &__hint {
+    position: absolute;
+    top: 50%;
+    left: 1.5rem;
+    margin: 0;
+    font-size: .6875rem;
+    font-weight: 500;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    writing-mode: vertical-rl;
+    translate: 0 -50%;
+    opacity: .5;
+    transition: opacity .6s;
+    animation: qpc-faces-particles-hint 2.4s ease-in-out infinite;
+  }
+
+  &--moved &__hint { opacity: 0; }
+
+  // in JS: niente simulazione, grana ferma, nome e ruolo mostrati senza animazione
+  @media (prefers-reduced-motion: reduce) {
+    &__hint { animation: none; }
+  }
+}
+
+@keyframes qpc-faces-particles-hint {
+  50% { translate: 0 calc(-50% + .5rem); }
+}

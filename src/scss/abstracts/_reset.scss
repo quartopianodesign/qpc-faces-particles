@@ -1,0 +1,10 @@
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+}
