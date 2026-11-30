@@ -4,7 +4,8 @@ Una gallery di volti fatti di particelle: allo scroll un volto si trasforma nel 
 L'utility nasce per la presentazione del team nel nuovo sito di Quarto Piano, che uscirà nel 2027. L'obiettivo è una gallery di persone con un po' di "effetto wow", che resti leggera: WebGL2 puro, senza librerie 3D, con 100.000 particelle simulate interamente dalla GPU. GSAP serve solo al testo.
 Nella demo, in attesa del sito, al posto del team ci sono sei artisti del Novecento: Pablo Picasso, Giorgio de Chirico, Maurits Cornelis Escher, Arnaldo Pomodoro, Man Ray e Mies van der Rohe.
 
-- **Scroll, touchpad, dito o tastiera**: il morphing segue il gesto; al rilascio si aggancia al volto più vicino
+- **Scroll, touchpad, dito o tastiera** (frecce, Pag su/giù, barra spaziatrice): il morphing segue il gesto; al rilascio si aggancia al volto più vicino
+- **In cerchio**: dopo l'ultimo volto torna il primo, e dal primo si risale all'ultimo
 - **Mouse o dito**: le particelle vicine al puntatore si scostano appena e vengono trascinate nel suo verso; il volto si increspa, non si apre. Sul touch il dito che scorre cambia volto e intanto increspa quello che tocca
 - **Click o tocco**: uno scoppio disperde le particelle attorno al punto toccato, poi il volto si ricompone
 - **Tre colori in volo**: all'apertura e a ogni cambio le particelle in corsa sono rosse, azzurre o gialle; da ferme tornano luce calda
@@ -85,7 +86,7 @@ Riceve il risultato di `QPC.loadFaces()` più le opzioni, tutte facoltative: sen
 - **Click.** Un click, o un tocco fermo e breve (meno di 10 px e di mezzo secondo), dà alle particelle una spinta verso l'esterno che si spegne in pochi frame, diversa per ognuna: finita la spinta, è la stessa attrazione di sempre a ricomporre il volto.
 - **Tre chiamate di disegno per frame.** Simulazione, particelle su una texture con blending additivo, passata finale: qui la scena viene letta una volta per canale, con rosso e blu sfalsati in versi opposti, più il fondo e la grana.
 - **Text reveal.** Nome e ruolo vengono divisi in parole e lettere: la parola fa da maschera, le lettere ci scorrono dentro con GSAP (entrata da sotto, uscita verso l'alto). Il testo intero resta in uno `<span>` nascosto alla vista, per i lettori di schermo.
-- **Il gesto.** Rotella, touchpad e dito spostano un avanzamento continuo, al massimo di un volto per gesto. Alla fine del gesto (per la rotella: 140 ms di silenzio) oltre il 15% si passa al volto vicino, sotto si torna indietro.
+- **Il gesto.** Rotella, touchpad e dito spostano un avanzamento continuo, al massimo di un volto per gesto. Alla fine del gesto (per la rotella: 140 ms di silenzio) oltre il 15% si passa al volto vicino, sotto si torna indietro. La posizione non ha un limite: i volti girano in cerchio, quindi dall'ultimo si prosegue sul primo con la stessa onda. Le frecce, Pag su/giù e la barra spaziatrice passano direttamente al volto vicino.
 - **Schermi piccoli.** Sotto i 768 px si disegna il 60% delle particelle, ognuna un po' più luminosa: il volto è più piccolo e l'aspetto resta lo stesso. La risoluzione del canvas si ferma a 2× anche sugli schermi 3×.
 
 ## Struttura

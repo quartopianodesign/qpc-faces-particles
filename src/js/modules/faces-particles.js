@@ -17,6 +17,8 @@
 import { createTextReveal } from './text-reveal.js';
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+// resto sempre positivo: la posizione cresce senza fine, i volti si ripetono in cerchio
+const wrap = (v, n) => ((v % n) + n) % n;
 
 // attributi, uguali in tutti gli shader
 const POS = 0, VEL = 1, FROM = 2, TO = 3, SEED = 4;
@@ -296,7 +298,8 @@ export function createFacesParticles({
     pair = from;
     states.forEach(state => {
       gl.bindVertexArray(state.update);
-      [from, Math.min(from + 1, faces.length - 1)].forEach((face, i) => {
+      // dopo l'ultimo volto viene di nuovo il primo
+      [from, (from + 1) % faces.length].forEach((face, i) => {
         gl.bindBuffer(gl.ARRAY_BUFFER, targets[face]);
         attribute(FROM + i, 3);
       });
@@ -332,14 +335,14 @@ export function createFacesParticles({
 
   // --- avanzamento ---
   // settled: il volto su cui si è fermi; offset: quanto il gesto in corso se ne è
-  // allontanato (da -1 a 1 volti); p: la posizione disegnata, che insegue le altre due
+  // allontanato (da -1 a 1 volti); p: la posizione disegnata, che insegue le altre due.
+  // Nessuna delle tre ha un limite: i volti girano in cerchio, e il volto è la posizione modulo il loro numero
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const last = faces.length - 1;
   let settled = 0, offset = 0, p = 0;
   let locked = false, timer = 0, touchY = 0;
   let active = -1;
 
-  const step = dir => { settled = clamp(settled + dir, 0, last); };
+  const step = dir => { settled += dir; };
 
   // fine del gesto: oltre il 15% si passa al volto vicino, sotto si torna indietro
   const release = () => {
@@ -433,7 +436,7 @@ export function createFacesParticles({
 
   // --- disegno ---
   const draw = (time, dt) => {
-    const from = clamp(Math.floor(p), 0, Math.max(0, last - 1));
+    const from = Math.floor(p);
     const t = p - from;
     const still = reduce.matches;
     const w = canvas.width, h = canvas.height;
@@ -441,7 +444,7 @@ export function createFacesParticles({
 
     // 1. simulazione: legge lo stato da una copia e scrive quello nuovo nell'altra
     const write = 1 - read;
-    bindPair(from);
+    bindPair(wrap(from, faces.length));
     gl.useProgram(update);
     gl.bindVertexArray(states[read].update);
     gl.uniform1f(update.u.uT, t);
@@ -507,7 +510,7 @@ export function createFacesParticles({
     then = now;
     age += dt;
 
-    const goal = clamp(settled + offset, 0, last);
+    const goal = settled + offset;
     const before = p;
     const still = reduce.matches;
     if (still) {
@@ -526,7 +529,7 @@ export function createFacesParticles({
 
     // nome e ruolo: solo quando il volto è formato (all'apertura: dopo che si è composto)
     const closest = Math.round(p);
-    const next = (still || age > 1.8) && Math.abs(p - closest) < .08 ? closest : -1;
+    const next = (still || age > 1.8) && Math.abs(p - closest) < .08 ? wrap(closest, faces.length) : -1;
     if (next !== active) {
       reveals[active]?.hide(still);
       reveals[next]?.show(still);
