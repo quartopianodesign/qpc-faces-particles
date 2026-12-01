@@ -38,6 +38,7 @@ uniform float uSnap;      // 1 = dritti al punto di arrivo (movimento ridotto)
 uniform vec3 uPointer;    // x, y nel quadrato del volto + forza
 uniform vec2 uPointerVel;
 uniform vec3 uBurst;      // x, y del click nel quadrato del volto + forza
+uniform float uDrift;     // raggio dell'oscillazione a riposo, nel quadrato del volto
 out vec4 vPos;
 out vec3 vVel;
 
@@ -55,6 +56,11 @@ void main() {
   // il punto sta sul piano della foto: z serve solo al viaggio, dove il flusso
   // porta le particelle un po' avanti e indietro
   vec3 target = vec3(face.xy, 0.);
+  // a riposo il volto respira: il punto di ogni particella gira piano attorno al suo
+  // posto, con raggio, ritmo e fase suoi. Si sposta il punto e non la particella:
+  // è la stessa attrazione di sempre a inseguirlo, quindi il moto resta morbido
+  float beat = uTime * (.5 + aSeed.x * .7) + aSeed.w * 6.2832;
+  target.xy += vec2(sin(beat), cos(beat * .83 + aSeed.y * 6.2832)) * uDrift * (.4 + aSeed.z * .6);
 
   vec3 pos = aPos.xyz;
   vec3 toTarget = target - pos;
@@ -147,8 +153,10 @@ void main() {
   gl_Position = vec4(vUv * 2. - 1., 0., 1.);
 }`;
 
+// highp: l'hash della grana lavora su coordinate in pixel, e in mediump (16 bit sui
+// telefoni) perderebbe le cifre che lo rendono casuale
 const FRAG_FINAL = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 vUv;
 uniform sampler2D uScene;
 uniform float uShift;     // di quanto si sfalsano i canali, in frazione di schermo
@@ -158,12 +166,15 @@ uniform float uAspect;
 uniform vec3 uGround;     // colore del fondo
 uniform vec3 uPointer;    // x, y sullo schermo (0-1) + forza
 uniform vec2 uPointerVel;
+uniform float uGrain;     // ampiezza della grana
+uniform float uGrainColor; // 0 grana grigia, 1 un valore diverso per canale
 out vec4 color;
 
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * .1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
+// tre numeri a caso da un punto in 3D (hash di Dave Hoskins, senza seni)
+vec3 hash(vec3 p) {
+  p = fract(p * vec3(.1031, .1030, .0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
 }
 
 // la scena letta tre volte, una per canale: rosso e blu da due punti opposti
@@ -190,8 +201,14 @@ void main() {
 
   c += split(uv, offset);
 
-  // grana: rumore per pixel, che cambia 24 volte al secondo come una pellicola
-  c += (hash(gl_FragCoord.xy + floor(uTime * 24.) * 17.) - .5) * .075;
+  // grana: rumore per pixel, che cambia 24 volte al secondo come una pellicola.
+  // Il fotogramma è la terza coordinata dell'hash: sommarlo a x e y spostava la
+  // stessa grana in diagonale, e la si vedeva scorrere a 45°. Il modulo tiene il
+  // numero piccolo, e 997 fotogrammi (41 s) non si riconoscono come ripetizione
+  vec3 n = hash(vec3(gl_FragCoord.xy, mod(floor(uTime * 24.), 997.))) - .5;
+  // cromatica: ogni canale ha il suo valore, e la grana si colora come una pellicola
+  // a colori; grigia: lo stesso valore sui tre canali
+  c += mix(vec3(n.x), n, uGrainColor) * uGrain;
   color = vec4(c, 1.);
 }`;
 
@@ -228,11 +245,14 @@ function createProgram(gl, vert, frag, varyings) {
  * @param {number} [options.hover=1] - forza con cui il puntatore scosta le particelle (0 = spento)
  * @param {number} [options.burst=1] - forza dello scoppio al click (0 = spento)
  * @param {number} [options.size=1] - taglia dei granelli
+ * @param {number} [options.grain=1] - intensità della grana del fondo (0 = spenta)
+ * @param {number} [options.grainColor=1] - grana cromatica: 1 a colori, 0 grigia, in mezzo un misto
+ * @param {number} [options.drift=1] - ampiezza del movimento delle particelle a volto fermo (0 = ferme)
  * @param {string} [options.background] - colore del fondo, scuro (default: quello del CSS, --ground)
  */
 export function createFacesParticles({
   el, faces, count,
-  distortion = 1, speed = 4, hover = 1, burst: burstForce = 1, size = 1, background,
+  distortion = 1, speed = 4, hover = 1, burst: burstForce = 1, size = 1, grain = 1, grainColor = 1, drift = 1, background,
 } = {}) {
   let canvas;
   mos('.qpc-faces-particles__stage', node => { canvas ||= node; }, el);
@@ -455,6 +475,8 @@ export function createFacesParticles({
     gl.uniform3f(update.u.uPointer, pointer.x / scaleX, (pointer.y - .1) / scaleY, pointer.force * hover);
     gl.uniform2f(update.u.uPointerVel, pointer.vx / scaleX, pointer.vy / scaleY);
     gl.uniform3f(update.u.uBurst, burst.x / scaleX, (burst.y - .1) / scaleY, burst.force * .03 * burstForce);
+    // drift 1: circa un granello e mezzo di raggio. Con movimento ridotto niente
+    gl.uniform1f(update.u.uDrift, still ? 0 : drift * .004);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, states[write].buffer);
     gl.enable(gl.RASTERIZER_DISCARD);
@@ -497,6 +519,9 @@ export function createFacesParticles({
     gl.uniform3f(final.u.uGround, ...ground);
     gl.uniform3f(final.u.uPointer, pointer.x * .5 + .5, pointer.y * .5 + .5, pointer.force * hover);
     gl.uniform2f(final.u.uPointerVel, pointer.vx * distortion * .12, pointer.vy * distortion * .12);
+    // grain 1 vale .1: prima era fissa a .075, un filo troppo timida sul fondo scuro
+    gl.uniform1f(final.u.uGrain, grain * .1);
+    gl.uniform1f(final.u.uGrainColor, grainColor);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 

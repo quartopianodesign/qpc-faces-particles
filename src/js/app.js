@@ -10,7 +10,7 @@ import { initInfo } from './modules/info.js';
  *
  * @example
  * QPC.loadFaces({ dir: 'img/' })
- *   .then(faces => QPC.facesParticles({ ...faces, hover: 1, burst: 1, size: 1, background: '#0b0a0f' }))
+ *   .then(faces => QPC.facesParticles({ ...faces, hover: 1, burst: 1, size: 1, grain: 1, grainColor: 1, drift: 1, background: '#0b0a0f' }))
  *   .catch(console.error);
  */
 window.QPC = { loadFaces, facesParticles: createFacesParticles };

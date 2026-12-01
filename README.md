@@ -11,8 +11,9 @@ Nella demo, in attesa del sito, al posto del team ci sono sei artisti del Novece
 - **Tre colori in volo**: all'apertura e a ogni cambio le particelle in corsa sono rosse, azzurre o gialle; da ferme tornano luce calda
 - **Text reveal**: nome e ruolo divisi in lettere, che salgono da sotto la riga (GSAP)
 - **Distorsione RGB**: rosso e blu si leggono da punti opposti; lo scarto cresce durante il cambio e attorno al puntatore
-- **Fondo scuro con grana animata**, generata nello shader finale
-- **Movimento ridotto**: con `prefers-reduced-motion` niente simulazione, puntatore, scoppio né grana animata; il volto cambia subito, nome e ruolo compaiono senza animazione
+- **Fondo scuro con grana animata**, generata nello shader finale: cromatica, a scelta grigia, e nuova a ogni fotogramma (24 al secondo)
+- **Volto vivo anche da fermo**: le particelle oscillano appena attorno al loro punto
+- **Movimento ridotto**: con `prefers-reduced-motion` niente simulazione, oscillazione a riposo, puntatore, scoppio né grana animata; il volto cambia subito, nome e ruolo compaiono senza animazione
 
 ## Uso
 
@@ -33,12 +34,21 @@ Nella demo, in attesa del sito, al posto del team ci sono sei artisti del Novece
 
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    QPC.loadFaces({ dir: 'img/' })
+    QPC.loadFaces({
+      dir: 'img/',               // cartella delle foto
+      count: 100000,             // particelle per volto
+      size: 400,                 // lato in px a cui ogni foto viene campionata
+    })
       .then(faces => QPC.facesParticles({
         ...faces,
-        hover: 0.5,              // forza dell'hover (default 1)
-        burst: 1,                // forza dello scoppio al click
+        distortion: 1.5,         // sfalsamento dei canali RGB (0 = spento)
+        speed: 2,                // prontezza con cui il cambio volto segue il gesto
+        hover: 0.5,              // forza con cui il puntatore scosta le particelle (0 = spento)
+        burst: 1,                // forza dello scoppio al click (0 = spento)
         size: 1,                 // taglia dei granelli
+        grain: 2,                // grana del fondo (0 = spenta)
+        grainColor: 1,           // grana cromatica (0 = grigia)
+        drift: 1,                // movimento a volto fermo (0 = particelle ferme)
         background: '#0b0a0f',   // colore del fondo (scuro)
       }))
       .catch(console.error);
@@ -72,6 +82,9 @@ Riceve il risultato di `QPC.loadFaces()` più le opzioni, tutte facoltative: sen
 | `hover` | `1` | forza con cui il puntatore scosta le particelle (`0` lo spegne) |
 | `burst` | `1` | forza dello scoppio al click (`0` lo spegne) |
 | `size` | `1` | taglia dei granelli: `2` li raddoppia |
+| `grain` | `1` | intensità della grana del fondo (`0` la spegne) |
+| `grainColor` | `1` | grana cromatica, un valore diverso per canale come in una pellicola a colori; `0` grigia, in mezzo un misto |
+| `drift` | `1` | ampiezza del movimento delle particelle a volto fermo, circa un granello e mezzo di raggio (`0` le ferma) |
 | `background` | `--ground` del CSS | colore del fondo, in qualunque formato CSS. Deve essere scuro: le particelle sono luce che si somma al fondo |
 
 ## Come funziona
@@ -81,10 +94,12 @@ Riceve il risultato di `QPC.loadFaces()` più le opzioni, tutte facoltative: sen
 - **Una simulazione, non un'animazione.** Ogni particella ha posizione e velocità. A ogni frame è attratta dal suo punto nel volto (più è lontana, più corre), conserva parte della velocità di prima e viene deviata da un campo di flusso senza divergenza (ABC flow), che cambia la direzione ma non la forza: in viaggio la scia serpeggia, all'arrivo si ferma. L'idea viene dall'esperimento [particles-morphing-2](https://github.com/pavel-mazhuga/portfolio/tree/main/frontend/src/features/experiments/particles-morphing-2) di Pavel Mazhuga, che usa WebGPU e Three.js.
 - **Transform feedback.** In WebGL2 la simulazione gira nel vertex shader: legge lo stato da un buffer e scrive quello nuovo in un altro, poi i due si scambiano. JS a ogni frame passa solo qualche numero.
 - **Il cambio è un'onda.** Ogni particella passa al nuovo volto quando l'avanzamento supera il suo ritardo, che dipende dall'altezza: il morphing scende dalla fronte al collo. Il colore viene dalla velocità: ferma è luce calda; in corsa ogni particella è rossa, azzurra o gialla, a sorte, e la nuvola è un miscuglio dei tre.
-- **Pulviscolo.** A riposo ogni particella si posa esattamente sul suo punto (il flusso si spegne negli ultimi passi) ed è un granello netto, di taglia diversa dalle altre: il volto resta fedele alla foto.
+- **Pulviscolo.** A riposo ogni particella arriva sul suo punto senza serpeggiare (il flusso si spegne negli ultimi passi) ed è un granello netto, di taglia diversa dalle altre: il volto resta fedele alla foto.
+- **Il volto respira.** Anche da fermo, il punto di ogni particella gira piano attorno al suo posto, con raggio, ritmo e fase suoi (opzione `drift`). Si muove il punto e non la particella: a inseguirlo è la stessa attrazione di sempre, quindi il moto resta morbido e il volto non si sfoca.
 - **Puntatore.** Le particelle vicine ricevono una piccola spinta verso l'esterno e una parte della velocità del puntatore, sempre più deboli dell'attrazione verso il volto.
 - **Click.** Un click, o un tocco fermo e breve (meno di 10 px e di mezzo secondo), dà alle particelle una spinta verso l'esterno che si spegne in pochi frame, diversa per ognuna: finita la spinta, è la stessa attrazione di sempre a ricomporre il volto.
 - **Tre chiamate di disegno per frame.** Simulazione, particelle su una texture con blending additivo, passata finale: qui la scena viene letta una volta per canale, con rosso e blu sfalsati in versi opposti, più il fondo e la grana.
+- **La grana.** Un numero a caso per pixel, che cambia 24 volte al secondo come in una pellicola: lo dà un hash 3D, con il pixel come x e y e il fotogramma come terza coordinata. La prima versione sommava il fotogramma alle coordinate del pixel, e ogni fotogramma era il precedente spostato di 17 px in diagonale: la grana scorreva a 45°. Cromatica (`grainColor: 1`): ogni canale ha il suo numero; grigia (`0`): lo stesso sui tre.
 - **Text reveal.** Nome e ruolo vengono divisi in parole e lettere: la parola fa da maschera, le lettere ci scorrono dentro con GSAP (entrata da sotto, uscita verso l'alto). Il testo intero resta in uno `<span>` nascosto alla vista, per i lettori di schermo.
 - **Il gesto.** Rotella, touchpad e dito spostano un avanzamento continuo, al massimo di un volto per gesto. Alla fine del gesto (per la rotella: 140 ms di silenzio) oltre il 15% si passa al volto vicino, sotto si torna indietro. La posizione non ha un limite: i volti girano in cerchio, quindi dall'ultimo si prosegue sul primo con la stessa onda. Le frecce, Pag su/giù e la barra spaziatrice passano direttamente al volto vicino.
 - **Schermi piccoli.** Sotto i 768 px si disegna il 60% delle particelle, ognuna un po' più luminosa: il volto è più piccolo e l'aspetto resta lo stesso. La risoluzione del canvas si ferma a 2× anche sugli schermi 3×.

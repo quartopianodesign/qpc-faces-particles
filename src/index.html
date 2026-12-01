@@ -60,12 +60,21 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      QPC.loadFaces({ dir: 'img/' })
+      QPC.loadFaces({
+        dir: 'img/',               // cartella delle foto
+        count: 100000,             // particelle per volto
+        size: 400,                 // lato in px a cui ogni foto viene campionata
+      })
         .then(faces => QPC.facesParticles({
           ...faces,
-          hover: 0.5,                // forza dell'hover
-          burst: 1,                // forza dello scoppio al click
+          distortion: 1.5,         // sfalsamento dei canali RGB (0 = spento)
+          speed: 2,                // prontezza con cui il cambio volto segue il gesto
+          hover: 0.5,              // forza con cui il puntatore scosta le particelle (0 = spento)
+          burst: 1,                // forza dello scoppio al click (0 = spento)
           size: 1,                 // taglia dei granelli
+          grain: 2,                // grana del fondo (0 = spenta)
+          grainColor: 1,           // grana cromatica (0 = grigia)
+          drift: 1,                // movimento a volto fermo (0 = particelle ferme)
           background: '#0b0a0f',   // colore del fondo (scuro)
         }))
         .catch(console.error);
