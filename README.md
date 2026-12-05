@@ -4,6 +4,8 @@ Una gallery di volti fatti di particelle: allo scroll un volto si trasforma nel 
 L'utility nasce per la presentazione del team nel nuovo sito di Quarto Piano, che uscirà nel 2027. L'obiettivo è una gallery di persone con un po' di "effetto wow", che resti leggera: WebGL2 puro, senza librerie 3D, con 100.000 particelle simulate interamente dalla GPU. GSAP serve solo al testo.
 Nella demo, in attesa del sito, al posto del team ci sono sei artisti del Novecento: Pablo Picasso, Giorgio de Chirico, Maurits Cornelis Escher, Arnaldo Pomodoro, Man Ray e Mies van der Rohe.
 
+**Demo su CodePen:** https://codepen.io/qpcmos/pen/XJRGrVJ
+
 - **Scroll, touchpad, dito o tastiera** (frecce, Pag su/giù, barra spaziatrice): il morphing segue il gesto; al rilascio si aggancia al volto più vicino
 - **In cerchio**: dopo l'ultimo volto torna il primo, e dal primo si risale all'ultimo
 - **Mouse o dito**: le particelle vicine al puntatore si scostano appena e vengono trascinate nel suo verso; il volto si increspa, non si apre. Sul touch il dito che scorre cambia volto e intanto increspa quello che tocca
